@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ride Booking System - Real-Time Dispatch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="site-header">
+      <div class="brand">
+        <h1>Ride Booking System</h1>
+        <p class="subtitle">Dispatch rides with real-time matching and tracking.</p>
+      </div>
+      <div id="user-info" class="user-info hidden">
+        <span id="user-name"></span>
+        <span id="user-role" class="badge"></span>
+        <button id="logout-btn" class="btn btn-secondary">Logout</button>
+      </div>
+    </header>
+
+    <!-- Auth Section -->
+    <div id="auth-section" class="section">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="login">Login</button>
+        <button class="tab-btn" data-tab="register">Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <div id="login-tab" class="tab-content active">
+        <h2>Login</h2>
+        <form id="login-form">
+          <input type="email" id="login-email" placeholder="Email" required>
+          <div class="password-wrapper">
+            <input type="password" id="login-password" placeholder="Password" required>
+            <button type="button" class="password-toggle" onclick="togglePassword('login-password')">Show</button>
+          </div>
+          <button type="submit" class="btn btn-primary">Login</button>
+        </form>
+      </div>
+
+      <!-- Register Form -->
+      <div id="register-tab" class="tab-content">
+        <h2>Register</h2>
+        <form id="register-form">
+          <input type="text" id="register-name" placeholder="Full Name" required>
+          <input type="email" id="register-email" placeholder="Email" required>
+          <div class="password-wrapper">
+            <input type="password" id="register-password" placeholder="Password" required>
+            <button type="button" class="password-toggle" onclick="togglePassword('register-password')">Show</button>
+          </div>
+          <input type="tel" id="register-phone" placeholder="Phone (10 digits)" pattern="[0-9]{10}" required>
+          
+          <label>
+            <input type="radio" name="role" value="rider" checked> Rider
+            <input type="radio" name="role" value="driver"> Driver
+          </label>
+
+          <div id="driver-fields" class="hidden">
+            <select id="vehicle-type">
+              <option value="bike">Bike</option>
+              <option value="auto">Auto</option>
+              <option value="car">Car</option>
+              <option value="suv">SUV</option>
+            </select>
+            <input type="text" id="vehicle-number" placeholder="Vehicle Number">
+            <input type="text" id="vehicle-model" placeholder="Vehicle Model">
+            <input type="text" id="vehicle-color" placeholder="Vehicle Color">
+          </div>
+
+          <button type="submit" class="btn btn-primary">Register</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Rider Dashboard -->
+    <div id="rider-dashboard" class="section hidden">
+      <h2>Book a Ride</h2>
+      
+      <div class="ride-form" id="ride-form">
+        <p class="helper-text">Select a city first. Use the map to mark your pickup and dropoff locations.</p>
+
+        <div class="form-group">
+          <label for="ride-city">City</label>
+          <select id="ride-city" required>
+            <option value="">Select a city</option>
+            <option value="Bengaluru">Bengaluru</option>
+            <option value="Mumbai">Mumbai</option>
+            <option value="Delhi">Delhi</option>
+            <option value="Chennai">Chennai</option>
+            <option value="Hyderabad">Hyderabad</option>
+            <option value="Kolkata">Kolkata</option>
+            <option value="Pune">Pune</option>
+            <option value="Jaipur">Jaipur</option>
+            <option value="Lucknow">Lucknow</option>
+            <option value="Ahmedabad">Ahmedabad</option>
+            <option value="Chandigarh">Chandigarh</option>
+            <option value="Kochi">Kochi</option>
+            <option value="Goa">Goa</option>
+            <option value="Surat">Surat</option>
+            <option value="Visakhapatnam">Visakhapatnam</option>
+            <option value="Mysuru">Mysuru</option>
+            <option value="Indore">Indore</option>
+            <option value="Bhopal">Bhopal</option>
+            <option value="Chandigarh">Chandigarh</option>
+            <option value="Coimbatore">Coimbatore</option>
+          </select>
+        </div>
+
+        <!-- Geolocation -->
+        <div class="form-group geolocation-group">
+          <button type="button" class="btn btn-secondary" id="geolocation-btn" onclick="useMyLocation()">📍 Use My Current Location</button>
+          <div id="geolocation-status" class="geolocation-status"></div>
+        </div>
+
+        <!-- Location Selection Map -->
+        <div class="location-selector" id="location-selector" style="display: none;">
+          <div class="map-selector-header">
+            <p>Click on the map to select your <span id="location-mode-label">pickup</span> location</p>
+            <div class="mode-toggle">
+              <button class="mode-btn active" onclick="setLocationMode('pickup')">Pickup</button>
+              <button class="mode-btn" onclick="setLocationMode('dropoff')">Dropoff</button>
+            </div>
+          </div>
+          <div id="booking-map" class="map-container-booking"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Pickup Location</label>
+          <input type="text" id="pickup-address" list="pickup-options" placeholder="Select pickup location on map or from list" required disabled>
+          <datalist id="pickup-options"></datalist>
+          <div class="coordinates">
+            <input type="number" id="pickup-lat" placeholder="Latitude" step="0.000001" readonly>
+            <input type="number" id="pickup-lng" placeholder="Longitude" step="0.000001" readonly>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Dropoff Location</label>
+          <input type="text" id="dropoff-address" list="dropoff-options" placeholder="Select dropoff location on map or from list" required disabled>
+          <datalist id="dropoff-options"></datalist>
+          <div class="coordinates">
+            <input type="number" id="dropoff-lat" placeholder="Latitude" step="0.000001" readonly>
+            <input type="number" id="dropoff-lng" placeholder="Longitude" step="0.000001" readonly>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Vehicle Type</label>
+          <select id="ride-vehicle-type">
+            <option value="bike">Bike</option>
+            <option value="auto">Auto</option>
+            <option value="car">Car</option>
+            <option value="suv">SUV</option>
+          </select>
+        </div>
+
+        <button id="book-ride-btn" class="btn btn-primary btn-large">Book Ride</button>
+      </div>
+
+      <!-- Available Drivers Search Results -->
+      <div id="available-drivers-search" class="hidden">
+        <h3>Available Drivers Nearby</h3>
+        <button class="btn btn-secondary" onclick="backToBookingForm()">← Back</button>
+        <div class="drivers-list" id="searching-drivers-list"></div>
+      </div>
+
+      <div id="current-ride" class="hidden">
+        <h3>Current Ride</h3>
+        <div class="ride-tracking">
+          <div id="rider-map" class="map-container"></div>
+          <div class="chat-panel">
+            <div class="chat-header">Chat with Driver</div>
+            <div class="chat-messages" id="rider-chat-messages"></div>
+            <div class="chat-input-wrapper">
+              <input type="text" id="rider-chat-input" placeholder="Type a message..." maxlength="200">
+              <button class="btn btn-small" onclick="sendRiderMessage()">Send</button>
+            </div>
+          </div>
+        </div>
+        <div id="ride-details" class="ride-card"></div>
+        <button id="cancel-ride-btn" class="btn btn-danger">Cancel Ride</button>
+      </div>
+
+      <!-- Feedback Form (after ride completion) -->
+      <div id="feedback-section" class="section hidden">
+        <h2>Rate Your Ride</h2>
+        <form id="feedback-form" class="feedback-form">
+          <div class="form-group">
+            <label>Overall Rating</label>
+            <div class="rating-stars">
+              <span class="star" onclick="setRating(1)">★</span>
+              <span class="star" onclick="setRating(2)">★</span>
+              <span class="star" onclick="setRating(3)">★</span>
+              <span class="star" onclick="setRating(4)">★</span>
+              <span class="star" onclick="setRating(5)">★</span>
+            </div>
+            <input type="hidden" id="feedback-rating" value="0">
+          </div>
+          <div class="form-group">
+            <label for="feedback-comments">Comments</label>
+            <textarea id="feedback-comments" placeholder="Tell us about your experience..." maxlength="500" rows="5"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Feedback</button>
+          <button type="button" class="btn btn-secondary" onclick="skipFeedback()">Skip</button>
+        </form>
+      </div>
+
+      <div class="rides-history">
+        <h3>Your Rides</h3>
+        <div id="rider-rides-list"></div>
+      </div>
+    </div>
+
+    <!-- Driver Dashboard -->
+    <div id="driver-dashboard" class="section hidden">
+      <div class="driver-controls">
+        <h2>Driver Dashboard</h2>
+        <div class="status-toggle">
+          <label class="switch">
+            <input type="checkbox" id="driver-status-toggle">
+            <span class="slider"></span>
+          </label>
+          <span id="driver-status-text">Offline</span>
+        </div>
+      </div>
+
+      <div class="location-update">
+        <h3>Update Location</h3>
+        <div class="coordinates">
+          <input type="number" id="driver-lat" placeholder="Latitude" step="0.000001" value="12.9716">
+          <input type="number" id="driver-lng" placeholder="Longitude" step="0.000001" value="77.5946">
+        </div>
+        <button id="update-location-btn" class="btn btn-secondary">Update Location</button>
+      </div>
+
+      <div class="available-rides">
+        <h3>Available Ride Requests</h3>
+        <button id="refresh-rides-btn" class="btn btn-secondary">Refresh</button>
+        <div id="available-rides-list"></div>
+      </div>
+
+      <div id="driver-current-ride" class="hidden">
+        <h3>Current Ride</h3>
+        <div class="ride-tracking">
+          <div id="driver-map" class="map-container"></div>
+          <div class="chat-panel">
+            <div class="chat-header">Chat with Rider</div>
+            <div class="chat-messages" id="driver-chat-messages"></div>
+            <div class="chat-input-wrapper">
+              <input type="text" id="driver-chat-input" placeholder="Type a message..." maxlength="200">
+              <button class="btn btn-small" onclick="sendDriverMessage()">Send</button>
+            </div>
+          </div>
+        </div>
+        <div id="driver-ride-details" class="ride-card"></div>
+        <div class="ride-actions">
+          <div id="driver-action-guide" style="margin-bottom: 8px; color: #0a6d82; font-weight: 500;"></div>
+          <button id="driver-arrived-btn" class="btn btn-info">Arrived at Pickup</button>
+          <button id="driver-start-btn" class="btn btn-success">Start Ride</button>
+          <button id="driver-complete-btn" class="btn btn-success">Complete Ride</button>
+          <button id="driver-cancel-btn" class="btn btn-danger">Cancel Ride</button>
+        </div>
+      </div>
+
+      <div class="rides-history">
+        <h3>Your Rides</h3>
+        <div id="driver-rides-list"></div>
+      </div>
+    </div>
+
+    <!-- Notification Area -->
+    <div id="notifications"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
