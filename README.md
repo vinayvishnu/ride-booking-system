@@ -20,7 +20,7 @@ A real-time ride booking web application for India, supporting both riders and d
 ### Installation
 1. Clone the repository:
    ```bash
-   git clone https://github.com/<your-username>/ride-booking-system.git
+   git clone https://github.com/<vinayvishnu>/ride-booking-system.git
    cd ride-booking-system
    ```
 2. Install dependencies:
